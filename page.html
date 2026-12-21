@@ -61,6 +61,9 @@ claude-share{--claude-background:rgba(25,16,11,.85);--claude-color:#eadfc8;--cla
 .sellbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sellbtns button{text-align:left;padding:8px 10px}.sellbtns button small{display:block;color:#c8b48a;font-size:12px}.sellbtns button.main{grid-column:1/-1;border-color:#f0c860;color:#ffe090}
 .mkgrid{display:flex;flex-wrap:wrap;gap:6px}.mkgrid .cell{position:relative;width:52px;height:52px;padding:0;cursor:pointer}.mkgrid .cell img{width:100%;height:100%}
 #shopBody .tabs{flex-wrap:wrap;row-gap:4px}#shopBody .tabs button{font-size:13px;padding:6px 8px}
+#tpbar{position:fixed;left:50%;bottom:168px;transform:translateX(-50%);width:340px;z-index:6;pointer-events:none;text-shadow:0 1px 3px #000}#tpbar .tpl{display:flex;justify-content:space-between;font-family:Cinzel,serif;color:#bfe0ff;font-size:14px;margin-bottom:4px}#tpbar .tpl span{color:#8ab0d8;font-family:inherit}#tpbar .tpt{height:12px;border:1px solid #5a8ac0;background:rgba(4,10,24,.85);box-shadow:0 0 14px rgba(80,150,255,.45),inset 0 0 6px #000;border-radius:2px;overflow:hidden}#tpbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1a4ab0,#6ab8ff,#e0f4ff);box-shadow:0 0 12px #6ab8ff}
+.petgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.petc{display:grid;grid-template-columns:38px 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;padding:8px;align-items:center}.petc i{grid-row:1/3;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff8,var(--c) 45%,#000 100%);box-shadow:0 0 12px var(--c)}.petc b{font-family:Cinzel,serif;color:#f0c860}.petc small{color:#bfae94;font-size:12px}.petc.on{border-color:#f0c860;box-shadow:0 0 0 1px #f0c860 inset}
+.petsw{display:flex;gap:8px;align-items:center;margin:10px 0;color:#e0d4c0}.petrules .pr{display:grid;grid-template-columns:110px 1fr 1fr 1fr;gap:6px;align-items:center;margin:5px 0}.petrules .pr span{font-weight:600}.petrules button{padding:5px 6px;font-size:13px}.petrules button.on{border-color:#f0c860;color:#ffe090;background:rgba(240,200,96,.12)}
 #prompt{position:fixed;left:50%;bottom:160px;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid var(--gold);padding:6px 14px;border-radius:4px;z-index:4;pointer-events:none;font-size:15px}
 #prompt kbd{color:var(--gold);font-weight:700}
 </style>
@@ -71,7 +74,7 @@ claude-share{--claude-background:rgba(25,16,11,.85);--claude-color:#eadfc8;--cla
  <button id="bPar">Paragon <b>P</b></button>
  <button id="bParty">Gruppe <b>G</b></button>
  <button id="bHelp">Hilfe <b>H</b></button>
- <button id="bQuest">Quests <b>J</b></button><button id="bMount">Reittier <b>Z</b></button>
+ <button id="bQuest">Quests <b>J</b></button><button id="bPet">Begleiter <b>B</b></button><button id="bMount">Reittier <b>Z</b></button>
  <button id="bLoot">Beute <b>L</b></button>
  <button id="bSnd">Ton <b>M</b></button>
  <button id="bAdm">Admin <b>O</b></button>
@@ -79,7 +82,7 @@ claude-share{--claude-background:rgba(25,16,11,.85);--claude-color:#eadfc8;--cla
 <canvas id="mini" width="190" height="190" class="hidden"></canvas><canvas id="bigmap" class="hidden"></canvas>
 <div id="boss" class="hidden"><b id="bossName"></b><div><i id="bossFill"></i></div></div>
 <div id="log"></div>
-<div id="prompt" class="hidden"></div><div id="qtrack" class="hidden"></div><div id="dlg" class="hidden"></div>
+<div id="prompt" class="hidden"></div><div id="qtrack" class="hidden"></div><div id="tpbar" class="hidden"><div class="tpl"><b>Stadtportal</b><span id="tptime"></span></div><div class="tpt"><i id="tpfill"></i></div></div><div id="dlg" class="hidden"></div>
 <style>#zcard{position:fixed;left:0;right:0;top:18%;text-align:center;pointer-events:none;z-index:6;opacity:0}
 #zcard.on{animation:zc 4.2s ease forwards}#zcard b{display:block;font-family:Cinzel,serif;font-size:clamp(28px,4.4vw,54px);color:#f0d9a8;text-shadow:0 0 24px rgba(220,60,20,.6),0 3px 0 #000}
 #zcard span{font-size:18px;color:#cdb89a;text-shadow:0 2px 6px #000}@keyframes zc{0%{opacity:0;transform:translateY(8px)}15%,70%{opacity:1;transform:none}100%{opacity:0}}</style>
@@ -278,14 +281,14 @@ claude-share{--claude-background:rgba(25,16,11,.85);--claude-color:#eadfc8;--cla
 <section class="panel r hidden" id="pAdmin"><header><h2>Admin</h2><button data-close>Schließen</button></header><div class="body" id="admBody"></div></section>
 <section class="panel l hidden" id="pParty"><header><h2>Gruppe</h2><button data-close>Schließen</button></header><div class="body" id="partyBody"></div></section>
 
-<section class="panel l hidden" id="pQuest"><header><h2>Quests</h2><button data-close>Schließen</button></header><div class="body" id="questBody"></div></section><section class="panel l hidden" id="pHelp"><header><h2>Steuerung</h2><button data-close>Schließen</button></header><div class="body">
+<section class="panel l hidden" id="pPet"><header><h2>Begleiter</h2><button data-close>Schließen</button></header><div class="body" id="petBody"></div></section><section class="panel l hidden" id="pQuest"><header><h2>Quests</h2><button data-close>Schließen</button></header><div class="body" id="questBody"></div></section><section class="panel l hidden" id="pHelp"><header><h2>Steuerung</h2><button data-close>Schließen</button></header><div class="body">
 <div class="stats" style="grid-template-columns:auto 1fr">
 <span>Linke Maustaste</span><span style="text-align:left;color:var(--ink)">Laufen. Über einem Monster: Grundangriff</span>
 <span>Umschalt + Linke Maustaste</span><span style="text-align:left;color:var(--ink)">Im Stand angreifen</span>
 <span>1 2 3 4 5</span><span style="text-align:left;color:var(--ink)">Fertigkeiten (zielen auf die Maus)</span>
 <span>W A S D</span><span style="text-align:left;color:var(--ink)">Laufen (optional)</span>
 <span>L</span><span style="text-align:left;color:var(--ink)">Beutefilter</span>
-<span>Z</span><span style="text-align:left;color:var(--ink)">Reittier rufen: Tiger oder Drache, Auswahl unter Held → Aussehen</span><span>Tab</span><span style="text-align:left;color:var(--ink)">Große Karte</span><span>J</span><span style="text-align:left;color:var(--ink)">Questbuch (Schwester Mirela steht vor der Kapelle)</span>
+<span>Z</span><span style="text-align:left;color:var(--ink)">Reittier rufen: Tiger oder Drache, Auswahl unter Held → Aussehen</span><span>Tab</span><span style="text-align:left;color:var(--ink)">Große Karte</span><span>B</span><span style="text-align:left;color:var(--ink)">Begleiter wählen und Sammelregeln einstellen</span><span>J</span><span style="text-align:left;color:var(--ink)">Questbuch (Schwester Mirela steht vor der Kapelle)</span>
 <span>Leertaste</span><span style="text-align:left;color:var(--ink)">Ausweichrolle</span>
 <span>Q</span><span style="text-align:left;color:var(--ink)">Heiltrank</span>
 <span>E</span><span style="text-align:left;color:var(--ink)">Portal benutzen</span>
@@ -432,6 +435,6 @@ claude-share{--claude-background:rgba(25,16,11,.85);--claude-color:#eadfc8;--cla
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.18.1/meshopt_decoder.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/Hellcryer/aschenkrone@634ff34ed8acc399ec541792b0ed12f057da2888/game.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Hellcryer/aschenkrone@6dbdf02cc989bada45c6b3a7265869fac2e1e3cd/game.js"></script>
 </body>
 </html>
