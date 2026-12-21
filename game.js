@@ -1337,13 +1337,13 @@ function netTick(){if(!NET.room)return;let peers=[];try{peers=NET.room.peers()}c
   pr.mp=projs.filter(p=>p.owner==='m').slice(0,10).map(p=>[Math.round(p.x*10),Math.round(p.z*10)]);
   pr.tg=teles.map(t=>[Math.round(t.x*10),Math.round(t.z*10),Math.round(t.r*10),Math.round(t.t*10)]);pr.k=NET.kills.slice(-8);pr.d=NET.dmg.slice(-10);pr.h=null}
  else{pr.zs=null;pr.m=null;pr.mp=null;pr.tg=null;pr.k=null;pr.d=null;pr.h=NET.hits.slice(-14)}
- let s=JSON.stringify(pr);while(s.length>3900&&pr.m&&pr.m.length>5){pr.m=pr.m.slice(0,pr.m.length-4);s=JSON.stringify(pr)}
+ pr.cm=CHAT.out.length?CHAT.out:null;let s=JSON.stringify(pr);while(s.length>3900&&pr.m&&pr.m.length>5){pr.m=pr.m.slice(0,pr.m.length-4);s=JSON.stringify(pr)}
  NET.room.presence(pr).catch(()=>{});if(LOBBY.pub&&NET.host&&Date.now()-(LOBBY.put||0)>30000){LOBBY.put=Date.now();lobbyPut()}if(!$('pParty').classList.contains('hidden')&&(NET.pr=(NET.pr||0)+1)%15===0)renderParty()}
 function hostAdopt(){/* convert client view monsters into authoritative ones */const old=mons;mons=[];for(const m of old){scene.remove(m.md.root);if(m.pct>0){const nm=spawnMon(m.type,m.x,m.z,m.elite);nm.hp=nm.mh*m.pct/100;nm.aggro=1}}}
 function seenOf(peer,arrs){let s=NET.seen[peer];if(!s){s=NET.seen[peer]={};for(const k in arrs){const a=arrs[k];s[k]=Array.isArray(a)&&a.length?a[a.length-1][0]:0}}return s}
 function procPeer(p){const pr=p.presence;let r=NET.remote.get(p.peer);
  if(!r||r.cls!==pr.cls){if(r)removeRemote(r);if(!CLS[pr.cls])return;const md=makeHero(pr.cls);scene.add(md.root);r={peer:p.peer,cls:pr.cls,md,x:pr.x/10,z:pr.z/10,t:0};NET.remote.set(p.peer,r)}
- {const lks=JSON.stringify(pr.lk||0);if(r.lks!==lks||r.lkm!==r.md){r.lks=lks;r.lkm=r.md;applyLook(r.md,sanLook(pr.lk))}}r.tx=(+pr.x||0)/10;r.tz=(+pr.z||0)/10;r.rot=(+pr.r||0)/100;r.nm=String(pr.nm||'Held').slice(0,16);r.lv=+pr.lv||1;r.pl=+pr.pl||0;r.hp=+pr.hp||0;r.dead=!!pr.dead;r.zk=String(pr.zk||'');r.a=pr.a;r.mv=pr.mv;r.mt=Math.max(0,Math.min(MOUNTS.length,pr.mt|0));r.ch=pr.ch?1:0;r.guest=p.guest;
+ {const lks=JSON.stringify(pr.lk||0);if(r.lks!==lks||r.lkm!==r.md){r.lks=lks;r.lkm=r.md;applyLook(r.md,sanLook(pr.lk))}}r.tx=(+pr.x||0)/10;r.tz=(+pr.z||0)/10;r.rot=(+pr.r||0)/100;r.nm=String(pr.nm||'Held').slice(0,16);r.lv=+pr.lv||1;r.pl=+pr.pl||0;r.hp=+pr.hp||0;r.dead=!!pr.dead;r.zk=String(pr.zk||'');r.a=pr.a;r.mv=pr.mv;r.mt=Math.max(0,Math.min(MOUNTS.length,pr.mt|0));r.ch=pr.ch?1:0;r.guest=p.guest;chatRecv(r,pr.cm);
  const sn=seenOf(p.peer,{fx:pr.fx,h:pr.h,k:pr.k,d:pr.d});
  const same=r.zk===ZONE.key;
  if(Array.isArray(pr.fx))for(const f of pr.fx){if(!Array.isArray(f)||f[0]<=sn.fx)continue;sn.fx=f[0];if(same)playFx(f)}
@@ -2994,6 +2994,82 @@ function admFillParagon(){if(H.lvl<MAXL){H.lvl=MAXL;H.xp=0}if(!H.pl)H.pl=1;
     used.add(id);H.pb[H.pb.length-1].par=all(xboard(H.cls,id));grew=true;break outer}}}
  H.ppx=Math.max(H.ppx||0,parSpent()-H.pl*2);PGV.fit=1;compute();P.hp=STATS.maxhp;try{renderPar()}catch(e){}save();
  msg('Paragon: '+(H.pb.length+1)+' Bretter vollständig gefüllt.','#c6b0ff')}
+
+/* ================= v17: LONGER BUBBLES, BODO PUSH-UPS, CHAT ================= */
+const GREEK=['Gamó to kérató mou! … Verzeihung. Das war Griechisch.','Malákas! Wer hat den Boden so hart gemacht?','Skatá! Schon wieder dieser Boden!','Ánte gamísou, Schwerkraft!','Gamó to spíti mou! Meine Arme!','Na se pári o diáolos, du Pflasterstein!','Gamó ti Panagía mou … ganz leise gesagt.','Gamó to kérato tou kerátou sou! So, jetzt ist es raus.','Ti malakía ine aftí?! Wer baut Kreise ohne Ecken?','Ánte ke gamísou, Portal! Hör auf zu summen!','Γαμώτο! … Das heißt „Hoppla“. Ehrlich.','Gamó to xeméli mou! Bei allen Göttern des Olymp!'];
+const CHAT={out:[],seq:1,open:0,unread:0,tab:'all',lt:0};
+/* longer speech bubbles: time scales with text length */
+{const _say=say;say=function(src,text,dur=3.6,col){if(src&&src.jest&&JLINES.includes(text)&&R1()<.3){text=pick(GREEK);col='#ffb070';grunt('dn',src.x,src.z)}const d=Math.max(dur*1.6,3.5+String(text).length*.075);_say(src,text,d,col);const now=performance.now()/1000;if(src&&src.jest)src.jT=Math.max(src.jT||0,now+d+5+R1()*5);const nm=npcName(src),key=nm+'|'+text;if(CHAT.lk!==key||now-CHAT.lt>8){CHAT.lk=key;CHAT.lt=now;chatLog(nm,text,col)}}}
+function npcName(s){if(!s)return'?';if(s.d&&s.d.n)return s.d.n;if(typeof mirela!=='undefined'&&s===mirela)return'Mirela';if(s.jest)return'Bodo';if(s.guard)return'Wache';return'Bewohner'}
+{const _tj=talkJest;talkJest=function(){_tj();const j=jestNpc();if(j){j.talkT=performance.now()/1000+12;j.wait=Math.max(j.wait,8);j.pu=0;if(j.ch&&j.ch.root)j.ch.root.rotation.x=0}}}
+
+/* ---- push-up sounds ---- */
+function grunt(k,x,z){if(!AU.ctx||!AU.on||AU.sv<=0)return;const d=Math.hypot(P.x-x,P.z-z);const v=Math.max(0,Math.min(1,1.25-d/18));if(v<=0)return;const t=AU.ctx.currentTime+.005,f=95+Math.random()*25;
+ if(k==='up'){tone(t,f,.42,{type:'sawtooth',f2:f*1.45,vol:.16*v,lp:650});tone(t,f*2.02,.38,{type:'sawtooth',f2:f*2.9,vol:.05*v,lp:1100});nz(t,.3,{f:700,q:3,vol:.05*v})}
+ else if(k==='dn'){nz(t,.28,{type:'lowpass',f:900,f2:300,vol:.2*v,a:.02});tone(t,f*1.2,.22,{type:'sawtooth',f2:f*.8,vol:.07*v,lp:500})}
+ else if(k==='strain'){tone(t,f*1.1,1.1,{type:'sawtooth',f2:f*1.9,vol:.17*v,lp:700,a:.1});tone(t,f*2.2,1,{type:'sawtooth',f2:f*3.6,vol:.05*v,lp:1300,a:.15});nz(t,.9,{f:900,q:4,vol:.05*v,a:.2})}
+ else if(k==='flop'){tone(t,70,.35,{f2:35,vol:.45*v});nz(t,.25,{type:'lowpass',f:500,vol:.35*v});tone(t+.12,f*1.3,1.1,{type:'sawtooth',f2:f*.6,vol:.12*v,lp:600,rev:.3})}
+ else if(k==='huff'){for(let q=0;q<3;q++)nz(t+q*.32,.18,{type:'lowpass',f:1100,f2:400,vol:.13*v})}}
+
+/* ---- Bodo push-ups ---- */
+const PU_START=['Zeit für meine Liegestütze! Schaut alle her!','Muskeln, aufwachen! Wir machen Liegestütze.','Ein Held braucht Arme. Ich übe schon mal.','Zwanzig Liegestütze. Heute schaffe ich das!'];
+const PU_FAIL=['Drei … oder zwei. Die Hälfte zählt doppelt.','Ich mache nur Pause. Der Boden ist so schön kühl.','Der Boden hat mich festgehalten! Habt ihr das gesehen?','Fünf! Fast. Morgen schaffe ich zwanzig.','Meine Arme sind heute auf Urlaub.'];
+const PU_OK=['Zehn! Wer hat gezählt? Ich nicht.','Geschafft! Jetzt bin ich bereit für den Aschenkönig.','Sieben am Stück! Neuer Rekord für Bodo!'];
+function puStart(j,now){j.pu=1;j.puT=0;j.puN=3+(R1()*4|0);j.puFail=R1()<.65;j.puRep=-1;j.wait=99;if(!j.pos){j.pos=()=>[j.x,j.z];j.h=2.6}j.talkT=now+3;say(j,pick(PU_START),3.5,'#ff9ad0')}
+function puEnd(j,now){j.pu=0;j.wait=1.5;j.ch.root.rotation.x=0;j.ch.root.position.y=0;j.jT=now+7+R1()*4;j.puNext=now+30+R1()*25}
+const _yq=new THREE.Quaternion(),_ya=new THREE.Vector3(0,1,0);
+function puPose(j,dt){const now=performance.now()/1000;const r=j.ch;j.puT+=dt;const T=j.puT;
+ /* phases: 0-0.8 get down, then reps of 1.3s, failing gets slower, then end */
+ const getDown=.8,rep=1.3;let pitch,k=0;
+ if(T<getDown){pitch=1.25*(T/getDown);k=0}
+ else{const n=(T-getDown)/rep,ri=Math.floor(n),ph=n-ri;
+  if(ri>=j.puN){/* finish */const e=T-getDown-j.puN*rep;
+   if(j.puFail){if(!j.puEnd){j.puEnd=1;grunt('flop',j.x,j.z);j.talkT=now+9;say(j,pick(GREEK),3,'#ffb070')}if(e>1.8&&j.puEnd===1){j.puEnd=2;say(j,pick(PU_FAIL),4,'#ff9ad0')}pitch=Math.min(Math.PI/2-.02,1.25+e*1.2);k=1;if(e>4.2){j.puEnd=0;puEnd(j,now);return}}
+   else{if(!j.puEnd){j.puEnd=1;grunt('huff',j.x,j.z);j.talkT=now+8;say(j,pick(PU_OK),4,'#ff9ad0')}pitch=Math.max(0,1.25-e*1.4);k=0;if(e>1){j.puEnd=0;puEnd(j,now);return}}}
+  else{const slow=j.puFail&&ri===j.puN-1;
+   if(ri!==j.puRep){j.puRep=ri;grunt('dn',j.x,j.z)}
+   const down=Math.min(1,ph/.4),upP=slow?Math.max(0,(ph-.4)/.6)*.45:Math.max(0,(ph-.45)/.55);
+   if(ph>.45&&!j.puUp){j.puUp=1;grunt(slow?'strain':'up',j.x,j.z)}if(ph<.45)j.puUp=0;
+   k=down-upP;k=Math.max(0,Math.min(1,k));pitch=1.25+.22*k}}
+ r.root.rotation.order='YXZ';r.root.rotation.x=pitch;r.root.position.y=.12;
+ if(!r.gl)return;const bn=r.bones||(r.bones={});const B=n=>bn[n]!==undefined?bn[n]:(bn[n]=r.m.getObjectByName(n)||null);
+ const ry=r.root.rotation.y;_yq.setFromAxisAngle(_ya,ry);const L=(x,y,z)=>new THREE.Vector3(x,y,z).applyQuaternion(_yq);
+ const w=Math.min(1,pitch/1.1);r.root.updateMatrixWorld(true);
+ for(const s of [-1,1]){const side=s<0?'Right':'Left';
+  aimBone(B(side+'Arm'),L(s*(.15+.7*k),-1+.4*k,-.1-.15*k),w);
+  aimBone(B(side+'ForeArm'),L(-s*.15*k,-1,.25*k),w)}
+ aimBone(B('Head'),L(0,.2,1),w*.5)}
+{const _ut=updTown;updTown=function(dt,t){_ut(dt,t);const j=jestNpc();if(!j||!j.ch||!j.ch.root)return;const now=performance.now()/1000;
+ if(!j.pu){if(!j.puNext)j.puNext=now+12+R1()*10;if(now>j.puNext&&(j.talkT||0)<now&&(j.wait||0)<=0)puStart(j,now);return}j.talkT=Math.max(j.talkT||0,now+1);j.jT=Math.max(j.jT||0,now+4);
+ puPose(j,dt)}}
+
+/* ---- chat window ---- */
+
+function chatEsc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function chatLog(who,text,col,kind){const box=$('chatLog');if(!box)return;const d=document.createElement('div');d.className='cl'+(kind?' '+kind:'');const tm=new Date();const hh=String(tm.getHours()).padStart(2,'0')+':'+String(tm.getMinutes()).padStart(2,'0');
+ d.innerHTML=`<span class="ct">${hh}</span> <b style="color:${col||'#e6c46b'}">${chatEsc(who)}:</b> ${chatEsc(text)}`;d.dataset.k=kind||'npc';
+ const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<30;box.appendChild(d);while(box.children.length>120)box.firstChild.remove();chatFilter(d);if(atBottom)box.scrollTop=box.scrollHeight}
+function chatFilter(d){const t=CHAT.tab;d.style.display=(t==='all'||(t==='npc'&&d.dataset.k==='npc')||(t==='grp'&&d.dataset.k!=='npc'))?'':'none'}
+function chatSend(){const inp=$('chatIn');const v=inp.value.trim().slice(0,160);inp.value='';inp.blur();if(!v)return;
+ const nm=H&&H.name?H.name:'Ich';if(typeof NET!=='undefined'&&NET.room){CHAT.out.push([CHAT.seq++,v]);if(CHAT.out.length>6)CHAT.out.shift();chatLog(nm,v,'#9effd0','me')}
+ else{chatLog(nm,v,'#9effd0','me');chatLog('System','Du bist in keiner Gruppe. Mit G eine Gruppe öffnen, dann lesen Freunde mit.','#8ab0d8','sys')}}
+function chatRecv(r,cm){if(!Array.isArray(cm))return;r.cmS=r.cmS||0;for(const m of cm){if(!Array.isArray(m)||!(+m[0]>r.cmS))continue;r.cmS=+m[0];if(r.cmInit)chatLog(r.nm||'Held',String(m[1]||'').slice(0,160),'#7ec8ff','grp')}r.cmInit=1}
+(function(){const st=document.createElement('style');st.textContent=`
+#chat{position:fixed;right:14px;bottom:14px;width:min(340px,30vw);z-index:5;font-size:13px;display:flex;flex-direction:column;background:rgba(10,7,5,.78);border:1px solid #5d412b;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.5);transition:opacity .3s}
+#chat.dim{opacity:.55}#chat:hover,#chat.foc{opacity:1}
+#chat .ch{display:flex;align-items:center;gap:4px;padding:4px 6px;border-bottom:1px solid #3a2a1a;font-family:Cinzel,serif;color:#e6c46b;font-size:12px;cursor:default}
+#chat .ch b{flex:1;letter-spacing:.06em}#chat .ch button{background:#1a120c;border:1px solid #4a3322;color:#c8b08a;font-size:11px;padding:1px 7px;border-radius:3px;cursor:pointer}#chat .ch button.on{border-color:#e6c46b;color:#ffe9b0}
+#chatLog{height:150px;overflow-y:auto;padding:4px 8px;line-height:1.4;color:#eadcc0;scrollbar-width:thin}#chat.min #chatLog,#chat.min .cin{display:none}
+#chatLog .cl{margin:2px 0;word-wrap:break-word}#chatLog .ct{color:#7a6a52;font-size:11px}#chatLog .sys{color:#8ab0d8;font-style:italic}
+#chat .cin{display:flex;border-top:1px solid #3a2a1a}#chatIn{flex:1;background:rgba(0,0,0,.4);border:0;color:#f3e6c8;padding:6px 8px;font-size:13px;outline:none}#chatIn::placeholder{color:#7a6a52}
+#chat .cnt{background:#a02a1a;color:#fff;border-radius:8px;padding:0 6px;font-size:11px;display:none}`;document.head.appendChild(st);
+ const c=document.createElement('div');c.id='chat';c.className='dim hidden';c.innerHTML='<div class="ch"><b>Chat</b><span class="cnt" id="chatCnt"></span><button data-t="all" class="on">Alle</button><button data-t="npc">Gespräche</button><button data-t="grp">Gruppe</button><button data-t="min" title="Ein- und ausklappen">–</button></div><div id="chatLog"></div><div class="cin"><input id="chatIn" maxlength="160" placeholder="Enter drücken zum Schreiben …"></div>';document.body.appendChild(c);
+ c.querySelectorAll('.ch button').forEach(b=>b.onclick=e=>{e.stopPropagation();const t=b.dataset.t;if(t==='min'){c.classList.toggle('min');b.textContent=c.classList.contains('min')?'+':'–';return}CHAT.tab=t;c.querySelectorAll('.ch button[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===t));for(const d of $('chatLog').children)chatFilter(d);$('chatLog').scrollTop=1e9});
+ const inp=$('chatIn');inp.onfocus=()=>{P.typing=1;c.classList.add('foc')};inp.onblur=()=>{P.typing=0;c.classList.remove('foc')};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();chatSend()}else if(e.key==='Escape'){inp.value='';inp.blur()}};
+ c.addEventListener('pointerdown',e=>e.stopPropagation());c.addEventListener('wheel',e=>e.stopPropagation());
+ addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName==='INPUT'||!playing)return;e.preventDefault();e.stopImmediatePropagation();if(c.classList.contains('min')){c.classList.remove('min');c.querySelector('[data-t=min]').textContent='–'}inp.focus()},true);
+ setInterval(()=>{const show=typeof playing!=='undefined'&&playing;c.classList.toggle('hidden',!show)},500);
+ chatLog('System','Willkommen in Aschenkrone. Enter öffnet den Chat.','#8ab0d8','sys')})();
 
 const hot=window.claude&&window.claude.hot;
 function hotBoot(d){if(d&&d.h&&d.h.id&&CLS[d.h.cls])startHero(d.h)}
