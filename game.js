@@ -2812,7 +2812,7 @@ const FLASH=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emi
 /* ================= BOOT ================= */
 makeSceneEnv();initMist();buildZone(genTown());renderClasses();showPreview();renderTitle();frame();
 (async()=>{try{const c=window.claude;if(c&&c.use){const [room,user,db]=await Promise.all([c.use('room').catch(()=>null),c.use('user').catch(()=>null),c.use('db').catch(()=>null)]);
- NET.cap=room;if(user&&db){try{SAVE.uid=await user.id();SAVE.db=db}catch(e){}}if(!playing)renderTitle();renderParty()}}catch(e){}})();
+ NET.cap=room;if(user&&db){try{SAVE.uid=await user.id();SAVE.db=db}catch(e){}}if(!playing)renderTitle();renderParty()}else if(!playing)renderTitle()}catch(e){if(!playing)try{renderTitle()}catch(_){}}})();
 const hot=window.claude&&window.claude.hot;
 function hotBoot(d){if(d&&d.h&&d.h.id&&CLS[d.h.cls])startHero(d.h)}
 if(hot){try{hot.snapshot(()=>({h:H?serial():null}))}catch(e){}if(hot.ready)hot.ready(hotBoot);else hotBoot(hot.data||{})}
