@@ -670,6 +670,10 @@ function genDungeon(seed,depth){const r=rng(seed);const W=60,Hh=60,g=new Uint8Ar
 const tileFloor=(i,j)=>MAP&&i>=0&&j>=0&&i<MAP.W&&j<MAP.H&&MAP.g[j*MAP.W+i]===0;
 const walk=(x,z)=>tileFloor(Math.floor(x/T),Math.floor(z/T));
 const canAt=(x,z,r)=>walk(x-r,z-r)&&walk(x+r,z-r)&&walk(x-r,z+r)&&walk(x+r,z+r);
+function gateOnPath(x0,z0,x1,z1){if(!MAP)return 0;const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)/.4));for(let i=1;i<=n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;if(MAP.g[Math.floor(z/T)*MAP.W+Math.floor(x/T)]===4)return i/n}return 0}
+function phaseTarget(x0,z0,dx,dz,L){const ext=L+5,g=gateOnPath(x0,z0,x0+dx*ext,z0+dz*ext);const Lmax=g?Math.max(0,ext*g-1.2):ext;const l=Math.min(L,Lmax);
+ for(let e=l;e<=Lmax;e+=.35){const x=x0+dx*e,z=z0+dz*e;if(canAt(x,z,.4))return [x,z,e]}
+ for(let e=l;e>0;e-=.35){const x=x0+dx*e,z=z0+dz*e;if(canAt(x,z,.4))return [x,z,e]}return [x0,z0,0]}
 function moveEnt(e,dx,dz,r){if(canAt(e.x+dx,e.z,r))e.x+=dx;if(canAt(e.x,e.z+dz,r))e.z+=dz}
 const tc=c=>(c+.5)*T;
 
@@ -1192,11 +1196,10 @@ function execSkill(s,dx,dz,ax,az){if(P.dead)return;const col=s.col,sid=s.id;
  case 'ground':{let tx=ax,tz=az;const dd=Math.hypot(tx-P.x,tz-P.z);if(dd>16){tx=P.x+(tx-P.x)/dd*16;tz=P.z+(tz-P.z)/dd*16}
   addGround({x:tx,z:tz,r:s.r,dur:s.dur||0,tick:s.tick||1,m:s.m,s,col,delay:s.delay||0,dot:!!s.dur});pushFx([2,tx*10|0,tz*10|0,s.r*10|0,((s.dur||0))*10|0,((s.delay||0))*100|0,col,sid]);break}
  case 'pulse':addGround({x:P.x,z:P.z,r:s.r,dur:s.dur,tick:s.tick,m:s.m,s,col,follow:1});if(s.mv)P.buffs.push({k:'move',v:s.mv,t:s.dur});if(s.spin){P.spinT=s.dur;sfx('whirl')}fx(1,s.r*10|0);break;
- case 'dash':case 'leap':{let tx=ax,tz=az;const dd=Math.hypot(tx-P.x,tz-P.z);const L=Math.min(s.rng,Math.max(3,dd));tx=P.x+dx*L;tz=P.z+dz*L;
-  if(s.t==='leap'){for(let k=0;k<20&&!canAt(tx,tz,.4);k++){tx-=dx*.6;tz-=dz*.6}}
+ case 'dash':case 'leap':{const dd=Math.hypot(ax-P.x,az-P.z);let L=Math.min(s.rng,Math.max(3,dd));const pt=phaseTarget(P.x,P.z,dx,dz,L);const tx=pt[0],tz=pt[1];L=Math.max(.5,pt[2]);
   P.dash={sx:P.x,sz:P.z,tx,tz,t:0,dur:s.t==='leap'?.55:L/26,s,hit:new Set(),leap:s.t==='leap',inv:1,tr:new Trail((s.fx||s.id)==='h4'?0x6040a0:(s.fx||s.id)==='k7'?0xff6020:0xff9050,s.t==='leap'?.25:.45,18)};
   if((s.fx||s.id)==='h4')impact(P.x,1,P.z,'shadow',1);else emit({x:P.x,y:.2,z:P.z,col:0x8a7a68,n:8,add:false,tex:'smoke',spd:2,size:1,life:.6,grow:1,alpha:.5,flat:1});fx(4,0,0,0);break}
- case 'blink':{let tx=ax,tz=az;const dd=Math.hypot(tx-P.x,tz-P.z);if(dd>s.rng){tx=P.x+dx*s.rng;tz=P.z+dz*s.rng}for(let k=0;k<20&&!canAt(tx,tz,.4);k++){tx-=dx*.5;tz-=dz*.5}
+ case 'blink':{const dd=Math.min(s.rng,Math.hypot(ax-P.x,az-P.z));const pt=phaseTarget(P.x,P.z,dx,dz,dd);const tx=pt[0],tz=pt[1];
   castFx(s,P.x,P.z,dx,dz,tx,tz);P.x=tx;P.z=tz;fx(4,s.r*10|0);for(const m of monsNear(P.x,P.z,s.r))hitMon(m,s,s.m);break}
  case 'buff':{if(s.buff==='barrier'){P.barrier=STATS.maxhp*s.val;P.barrierT=s.dur}else P.buffs.push({k:s.buff,v:s.val,t:s.dur});if(s.buff==='dr')P.buffs.push({k:'move',v:.3,t:s.dur});
   castFx(s,P.x,P.z,dx,dz);fx(1,25);break}
@@ -1273,7 +1276,7 @@ function updPlayer(dt){if(!P.model)return;updAuras(dt);if(!P.model.gl&&GL.c[glf(
  if(P.dead){if(P.model.gl)animGL(P.model,performance.now()/1000,0,0);return}
  let mv=0;
  if(P.dash){const d=P.dash;d.t+=dt;const f=Math.min(1,d.t/d.dur);const nx=d.sx+(d.tx-d.sx)*f,nz=d.sz+(d.tz-d.sz)*f;
-  if(d.leap||canAt(nx,nz,.4)){P.x=nx;P.z=nz}else{d.t=d.dur}
+  P.x=nx;P.z=nz;if(f>=1&&!canAt(P.x,P.z,.4)){P.x=d.sx;P.z=d.sz}
   P.model.root.position.y=d.leap?Math.sin(f*Math.PI)*3.5:0;if(d.tr)d.tr.push(P.x,1+P.model.root.position.y,P.z);if(d.leap)emit({x:P.x,y:1+P.model.root.position.y,z:P.z,col:0xffc060,col2:0xff2000,n:2,spd:.6,size:.9,life:.35,tex:'flame'});else emit({x:P.x,y:.15,z:P.z,col:d.s&&(d.s.fx||d.s.id)==='h4'?0x2a2030:0x7a6a5a,n:1,add:false,tex:'smoke',spd:1,size:.9,life:.6,grow:1,alpha:.5});
   if(d.s&&!d.leap&&d.s.m){for(const m of monsNear(P.x,P.z,d.s.r||2)){if(d.hit.has(m.id))continue;d.hit.add(m.id);hitMon(m,d.s,d.s.m)}}
   if(f>=1){if(d.tr)d.tr.kill();if(d.leap){P.model.root.position.y=0;impact(P.x,.6,P.z,'fire',2.4);shock(P.x,P.z,d.s.r*1.3,0xff6020,.6);decal(P.x,P.z,d.s.r*.9,'crack',0xffffff,6);decal(P.x,P.z,d.s.r,'scorch',0xffffff,6,{op:.8});debris(P.x,.3,P.z,14,'rock',0x3a3028,8,.16,1.5,{e:0xff3000});flash(P.x,1.5,P.z,0xff6020,5,14,.5);shake(.5);pushFx([1,P.x*10|0,P.z*10|0,d.s.r*10|0,0,0,d.s.col]);for(const m of monsNear(P.x,P.z,d.s.r))hitMon(m,d.s,d.s.m)}P.dash=null}
@@ -2852,9 +2855,10 @@ function bindBB(root){root.querySelectorAll('[data-bb]').forEach(el=>{const i=+e
  b.querySelectorAll('[data-sg]').forEach(el=>el.onclick=()=>{const l=grp[+el.dataset.sg][1].slice();confirmSell(l,()=>sellList(l))});
  b.querySelectorAll('[data-um]').forEach(el=>{const i=+el.dataset.um;el.onclick=()=>{hideTip();delete H.inv[i].mk;renderChar();renderShop();save()};el.onmouseenter=e=>showItemTip(H.inv[i],e,true);el.onmousemove=placeTip;el.onmouseleave=hideTip});bindBB(b)}}
 
+for(const c in CLS)for(const sk of CLS[c].skills)if(/^(dash|blink|leap)$/.test(sk.t)&&!/Wände/.test(sk.d))sk.d+=' Geht auch durch Wände.';
 const hot=window.claude&&window.claude.hot;
 function hotBoot(d){if(d&&d.h&&d.h.id&&CLS[d.h.cls])startHero(d.h)}
 if(hot){try{hot.snapshot(()=>({h:H?serial():null}))}catch(e){}if(hot.ready)hot.ready(hotBoot);else hotBoot(hot.data||{})}
-if(location.protocol==='file:')window.__ak={toggleBig,toggle:(i,f)=>toggle(i,f),get critters(){return critters},itemHtml:it=>itemHtml(it),hitMon,killMon,talkMirela,enterStory,makeMythic,questEvent,get mirela(){return mirela},spawnMon,SBOSS,questReward,zoom:v=>{camZoom=v},P,get H(){return H},get mons(){return mons},get minions(){return minions},tryCast,gainXP,compute,enterDungeon,makeItem,get STATS(){return STATS},renderSkills,refreshBar,get loot(){return loot},scr,get merchW(){return merchW},get chests(){return chests},dropItem,hovMon,scene,R,get zg(){return zoneGroup},toggleMount,get MAP(){return MAP},enterRaid,openChest,renderPar,xboard,board,RB,MON,openShop,adm,ADM,impact,deathFx};
+if(location.protocol==='file:')window.__ak={phaseTarget,canAt,toggleBig,toggle:(i,f)=>toggle(i,f),get critters(){return critters},itemHtml:it=>itemHtml(it),hitMon,killMon,talkMirela,enterStory,makeMythic,questEvent,get mirela(){return mirela},spawnMon,SBOSS,questReward,zoom:v=>{camZoom=v},P,get H(){return H},get mons(){return mons},get minions(){return minions},tryCast,gainXP,compute,enterDungeon,makeItem,get STATS(){return STATS},renderSkills,refreshBar,get loot(){return loot},scr,get merchW(){return merchW},get chests(){return chests},dropItem,hovMon,scene,R,get zg(){return zoneGroup},toggleMount,get MAP(){return MAP},enterRaid,openChest,renderPar,xboard,board,RB,MON,openShop,adm,ADM,impact,deathFx};
 addEventListener('beforeunload',()=>{if(H){const o=lsGet();o[H.id]=serial();lsSet(o)}});
 })();
