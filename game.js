@@ -2211,7 +2211,7 @@ function dropItem(x,z,o){const sx=x,sz=z;if(!walk(x,z)){x=P.x;z=P.z}const g=new 
   const gl=new THREE.Mesh(DECAL_GEO,new THREE.MeshBasicMaterial({map:decalTex,color:col,transparent:true,opacity:hi?.75:it.r>=1?.4:.2,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));gl.rotation.x=-Math.PI/2;gl.position.y=.03;gl.scale.setScalar(hi?1.1:.7);g.add(gl);
   if(it.r>=1){const rn=new THREE.Mesh(DECAL_GEO,new THREE.MeshBasicMaterial({map:FXT.rune,color:col,transparent:true,opacity:hi?.8:.35,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));rn.rotation.x=-Math.PI/2;rn.position.y=.035;rn.scale.setScalar(hi?.75:.5);g.add(rn);o.rune=rn}
   if(it.r>=2||it.anc){const H0=top?16:hi?12:7;const core=new THREE.Mesh(BEAMG,bmat(0xffffff,top?.9:.7));core.scale.set(.05,H0,.05);const mid=new THREE.Mesh(BEAMG,bmat(col,.75));mid.scale.set(.14,H0,.14);const out=new THREE.Mesh(BEAMG,bmat(col,top?.32:.2));out.scale.set(hi?.55:.35,H0*.8,hi?.55:.35);g.add(core,mid,out);o.beams=[core,mid,out]}
-  if(hi){const pl=new THREE.PointLight(col,top?2.2:1.5,7,2);pl.position.y=1;g.add(pl);o.pl=pl;o.spark=top?14:7}
+  if(hi){o.lc=col;o.li=top?2.2:1.5;o.spark=top?14:7}
   o.lab=1}
  else if(o.pot){const m=new THREE.Group();mk(m,GEO.sph,M(0xd32f2f,'plain',{e:0x801010,ro:.1}),0,.2,0,.32,.36,.32);mk(m,cylG(.5,.5,1,8),M(0xd8d0c0,'plain',{ro:.1}),0,.42,0,.1,.12,.1);mk(m,cylG(.5,.5,1,8),M(0x6a4a2a,'wood'),0,.5,0,.08,.06,.08);g.add(m);addGlow(g,0xff3030,.8,0,.25,0);o.spin=m;o.by=0}
  else{const m=new THREE.Group();for(let k=0;k<7;k++)mk(m,cylG(.5,.5,1,14),M(0xffc83a,'gold',{e:0x553300}),(R1()-.5)*.5,.03+k*.03,(R1()-.5)*.5,.2,.04,.2,(R1()-.5)*.4,0,(R1()-.5)*.4);g.add(m);addGlow(g,0xffc040,.7,0,.15,0);o.spin=m;o.by=0}
@@ -2467,7 +2467,7 @@ function addOutline(obj,col,op){const sh=[];obj.traverse(o=>{if(o.isMesh&&!o.use
 const _dropItem=dropItem;dropItem=function(x,z,o){_dropItem(x,z,o);const l=loot[loot.length-1];if(!l||!l.it)return;const it=l.it,col=lootCol(it),hi=it.r>=3||it.anc,myth=it.r===5;
  if(l.spin){const m=l.spin.children[0];if(m)m.scale.multiplyScalar(1.3);l.olm=addOutline(l.spin,col,it.r>=1?(hi?.55:.32):.12)}
  const sh=new THREE.Mesh(DECAL_GEO,new THREE.MeshBasicMaterial({map:decalTex,color:0x000000,transparent:true,opacity:.55,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.02;sh.scale.setScalar(.55);l.mesh.add(sh);
- if(myth){if(l.beams){l.beams.forEach(b=>b.scale.y=22)}l.spark=26;l.orb=[];for(let k=0;k<3;k++){const s=addGlow(l.mesh,0xd090ff,.45,0,.6,0);l.orb.push(s)}l.mesh.children.forEach(c=>{if(c.isPointLight){c.intensity=3;c.distance=9}})}
+ if(myth){if(l.beams){l.beams.forEach(b=>b.scale.y=22)}l.spark=26;l.orb=[];for(let k=0;k<3;k++){const s=addGlow(l.mesh,0xd090ff,.45,0,.6,0);l.orb.push(s)}l.li=3}
  l.glint=hi?1.4:it.r>=1?.5:0};
 const _lootTick=lootTick;lootTick=function(l,dt){const r=_lootTick(l,dt);if(!r)return r;if(l.olm)l.olm.opacity=(l.it.r>=3?.42:.24)+Math.sin(l.t*3)*.12;
  if(l.orb)l.orb.forEach((s,k)=>{const a=l.t*2.2+k*2.094;s.position.set(Math.cos(a)*.75,.5+Math.sin(l.t*3+k)*.25,Math.sin(a)*.75)});
@@ -2660,6 +2660,11 @@ function critTick(dt,t){if(ZONE.type!=='town')return;const fx=tc(MAP.fire.cx),fz
 
 {const _ut=updTown;updTown=function(dt,t){_ut(dt,t);critTick(dt,t)}}
 
+
+/* loot lights: fixed pool, no shader recompiles when loot drops */
+const LOOTL=[];for(let i=0;i<5;i++){const l=new THREE.PointLight(0xffffff,0,7,2);scene.add(l);LOOTL.push(l)}
+function lootLights(){const c=[];for(const l of loot)if(l.lc!=null&&!l.fly)c.push([(l.x-P.x)**2+(l.z-P.z)**2,l]);c.sort((a,b)=>a[0]-b[0]);
+ for(let i=0;i<LOOTL.length;i++){const L=LOOTL[i],e=c[i];if(e&&e[0]<900){const l=e[1];L.color.setHex(l.lc);L.intensity=l.li*(0.85+Math.sin((l.t||0)*3)*.15);L.distance=l.li>2.5?9:7;L.position.set(l.x,1,l.z)}else L.intensity=0}}
 /* ================= ADMIN + MERCHANTS ================= */
 const ADM={mult:1,god:0,nocd:0,speed:1};
 function boostItem(it,f){it.b=Math.round(it.b*f);it.a=it.a.map(([k,v])=>[k,AFX[k].p?Math.round(v*f*10)/10:Math.round(v*f)]);return it}
@@ -2806,7 +2811,7 @@ function frame(){requestAnimationFrame(frame);let dt=Math.min(.05,clock.getDelta
   if(!o.house&&R1()<dt*(o.fire?6:.9))puff(o.x+(R1()-.5)*.2,(o.y||1)+.15,o.z+(R1()-.5)*.2,0xffa040,1,.35,o.fire?.3:.16,o.fire?1.4:.8,1.8)}
  if(fireLight)fireLight.intensity=2.8+Math.sin(t*8)*.35+Math.sin(t*21)*.25;
  for(const p of portalsW){p.disc.rotation.z=-t*1.4;if(R1()<.3)puff(p.x+(R1()-.5)*2.2,1.6+(R1()-.5)*2.4,p.z,p.col,1,.6,.6,.8,.5)}
- updParticles(dt);updRings(dt);updNums(dt);updMerch(t);updMirela(t);updTown(dt,t);updDun(dt,t);updStash(dt,t);updChests(dt,t);updRaid(dt,t);pgDraw(t);dollFrame(t);if(composer){if(gradePass){gradePass.uniforms.tm.value=t%100;gradePass.uniforms.pu.value=GPU}GPU*=Math.pow(.02,dt);composer.render()}else R.render(scene,cam)}
+ updParticles(dt);updRings(dt);updNums(dt);updMerch(t);updMirela(t);updTown(dt,t);lootLights();updDun(dt,t);updStash(dt,t);updChests(dt,t);updRaid(dt,t);pgDraw(t);dollFrame(t);if(composer){if(gradePass){gradePass.uniforms.tm.value=t%100;gradePass.uniforms.pu.value=GPU}GPU*=Math.pow(.02,dt);composer.render()}else R.render(scene,cam)}
 const FLASH=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.8});
 
 /* ================= BOOT ================= */
